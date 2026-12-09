@@ -2385,14 +2385,12 @@ DEFAULT_CONFIG = {
         # Retries on 5xx / ReadTimeout / ConnectionError (backoff 1.5x attempt s, cap 5s).
         "retries": 2,
     },
-    # External secret sources — pull credentials from secret managers at startup instead of storing
-    # them in ~/.hermes/.env.
-    # Browser credential vault: which login sources browser_vault may draw from. The local
-    # encrypted vault (`hermes vault add`, Desktop → Settings → Credential Vault) is always on.
-    # External password managers are unlocked per session with a masked master-password prompt;
-    # headless sessions (cron, webhook, API) never prompt and see them as locked.
+    # External secret sources pull credentials from managers instead of ~/.hermes/.env; browser_vault always uses the local encrypted vault
+    # (`hermes vault add`, Desktop → Settings → Credential Vault), while external managers use masked per-session master-password prompts and are locked headlessly (cron, webhook, API).
     "vault": {
         "key_storage": "file",  # NEW vault's key: file (0600 vault.key) | keychain (OS; file if none). See `hermes vault key`.
+        # Explicit, per-origin authorization for the internal CareLaunch invitation verifier.
+        "carelaunch_enrollment": {"enabled": False, "accounts": {}},
         "onepassword": {  # detected managers are login sources unless the user opts out (enabled: false)
             "enabled": True,        # `op` CLI: Login items with a website URL become fillable handles.
             "account": "",          # account shorthand for `op --account`; empty = default account.

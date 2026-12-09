@@ -133,6 +133,24 @@ values never leave the vault except into the page.
 
 ## Where the vault key is kept
 
+### Private CareLaunch enrollment fork
+
+This private-fork-only, default-off configuration reserves an explicitly named AgentMail inbox for a
+single CareLaunch HTTPS origin. It is not a mailbox integration and does not create a command or a
+model-visible capability. Later enrollment work may consume only an invitation that passes the
+configured sender/recipient/origin checks and provider authentication evidence.
+
+```yaml
+vault:
+  carelaunch_enrollment:
+    enabled: false
+    accounts: {}
+```
+
+Each account key must be the exact canonical HTTPS origin. Its `inbox_id` and `recipient` must be
+the same configured email address, alongside an exact `sender` and later browser-verification
+`organization_id`. Do not use wildcards or subdomains.
+
 By default the encryption key sits in `~/.hermes/vault/vault.key` (`0600`),
 next to the encrypted `vault.json.enc`. You can keep it in your operating
 system's keychain instead (macOS Keychain, Windows Credential Manager, the
