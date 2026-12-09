@@ -136,9 +136,9 @@ values never leave the vault except into the page.
 ### Private CareLaunch enrollment fork
 
 This private-fork-only, default-off configuration reserves an explicitly named AgentMail inbox for a
-single CareLaunch HTTPS origin. It is not a mailbox integration and does not create a command or a
-model-visible capability. Later enrollment work may consume only an invitation that passes the
-configured sender/recipient/origin checks and provider authentication evidence.
+single CareLaunch HTTPS origin. It is not a mailbox integration. With an explicit allowlisted origin
+and account, `browser_vault` can perform the fixed, in-process CareLaunch enrollment sequence; it
+accepts no raw secret arguments and only recognizes the known invitation and browser forms.
 
 ```yaml
 vault:
@@ -150,6 +150,14 @@ vault:
 Each account key must be the exact canonical HTTPS origin. Its `inbox_id` and `recipient` must be
 the same configured email address, alongside an exact `sender` and later browser-verification
 `organization_id`. Do not use wildcards or subdomains.
+
+Enrollment is an in-process, single-operation flow. The invite is verified before its temporary
+password is stored; then the known sign-in and password-change forms are filled, and the resulting
+authenticated identity is checked against the configured recipient and organization. A private,
+nonsecret journal records only state, message ID, and vault handles. It makes a crash or unknown
+browser outcome recoverable without a second password rotation: a pending saved-login handle is
+returned when available. A stale lock is deliberately not stolen; inspect it manually. Configuration
+changes are picked up only after the runtime starts a new session/reloads its tool configuration.
 
 By default the encryption key sits in `~/.hermes/vault/vault.key` (`0600`),
 next to the encrypted `vault.json.enc`. You can keep it in your operating
@@ -265,4 +273,3 @@ If you save logins and install plugins you have not reviewed, run them out of
 process with [`plugins.isolation: host`](plugins.md#running-plugins-out-of-process-pluginsisolation).
 A plugin host still runs as your user and can read files you can read, so for
 a hard boundary give it a sandbox with `plugins.host.launcher`.
-
