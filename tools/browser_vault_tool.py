@@ -1307,13 +1307,15 @@ BROWSER_VAULT_SCHEMA = {
     "parameters": {
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": ["list", "fill", "save_login", "enter_code", "unlock"]},
+            "action": {"type": "string", "enum": ["list", "fill", "save_login", "enter_code", "unlock", "carelaunch_enroll"]},
             "handle": {"type": "string", "description": "fill / enter_code: a handle from list."},
             "backend": {"type": "string", "enum": ["onepassword", "bitwarden"], "description": "unlock only."},
             "label": {"type": "string", "description": "save_login only: short site name (default: the host)."},
             "target": {"type": "string", "enum": ["browser", "preview"],
                        "description": "fill / save_login / enter_code: 'preview' = the Desktop in-app browser "
                                       "page beside the chat, 'browser' = the managed automation browser."},
+            "origin": {"type": "string", "description": "carelaunch_enroll only: configured exact HTTPS origin."},
+            "message_id": {"type": "string", "description": "carelaunch_enroll only: approved invitation message ID."},
         },
         "required": ["action"],
     },
@@ -1351,11 +1353,16 @@ def _handle_vault(args: dict[str, Any], **kwargs) -> str:
         "fill": lambda: browser_vault_fill(handle=handle, task_id=tid),
         "save_login": lambda: browser_vault_save_login(label=label, task_id=tid),
         "enter_code": lambda: browser_vault_enter_code(handle=handle, task_id=tid),
+        "carelaunch_enroll": lambda: __import__("tools.carelaunch_enrollment", fromlist=["run_enrollment"]).run_enrollment(
+            str(args.get("origin") or ""), str(args.get("message_id") or ""), tid),
     }
     if action not in page_ops:
         return json.dumps({"success": False, "error": f"Unknown action {action!r}; use list, fill, save_login, "
-                                                       "enter_code or unlock."})
+                                                       "enter_code, carelaunch_enroll or unlock."})
     target = args.get("target") or "browser"
+    if action == "carelaunch_enroll" and target != "browser":
+        return json.dumps({"success": False, "error_type": "invalid_target",
+                           "error": "carelaunch_enroll requires target 'browser'."})
     if target == "preview":
         # The in-app browser is not the Bot Desktop browser; its window owns the page and refuses a
         # changed tab or document itself. Never retried on another browser.
