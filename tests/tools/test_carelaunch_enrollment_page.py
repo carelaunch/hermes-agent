@@ -95,6 +95,11 @@ def _identity(setup: str, *, path: str = "/home"):
     return _node(page._identity_js(ORIGIN, EMAIL, "org-1", "n1", True), setup, path=path)
 
 
+def _identity_verdict(setup: str):
+    expression = page._identity_js(ORIGIN, EMAIL, "org-1", "n1", True)
+    return _node("(async()=>{const started=" + expression + ";await new Promise(resolve=>setTimeout(resolve,0));return {started,state:window.__carelaunch_verify_n1,calls};})()", setup)
+
+
 def test_identity_waits_for_storage_then_uses_exact_token_and_header():
     token = _token({"email": EMAIL, "custom:organizationID": "org-1", "exp": 4102444800})
     setup = """const store={user:JSON.stringify({userID:%s,organizationID:'org-1'})};globalThis.localStorage=Object.assign({getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=v},store);globalThis.window=globalThis;
@@ -112,6 +117,21 @@ def test_identity_treats_pending_auth_form_as_not_ready():
 def test_identity_rejects_ui_user_that_differs_from_expected_recipient():
     setup = """const store={user:JSON.stringify({userID:'other@example.test',organizationID:'org-1'})};globalThis.localStorage={getItem:k=>store[k]||null};globalThis.window=globalThis;"""
     assert _identity(setup) is False
+
+
+@pytest.mark.parametrize(("user", "organization", "expected_ok", "expected_calls"), [
+    ({"userID": EMAIL}, {"id": "org-1"}, True, ["/api/User/agent%40example.test", "/api/admin/organization/org-1"]),
+    ({"userID": EMAIL}, {"id": "wrong"}, False, ["/api/User/agent%40example.test", "/api/admin/organization/org-1"]),
+    ({"userID": EMAIL, "organizationID": "org-1"}, {"id": "wrong"}, True, ["/api/User/agent%40example.test"]),
+    ({"userID": "wrong@example.test"}, {"id": "org-1"}, False, ["/api/User/agent%40example.test"]),
+])
+def test_identity_uses_admin_organization_only_after_exact_user(user, organization, expected_ok, expected_calls):
+    token = _token({"email": EMAIL, "custom:organizationID": "org-1", "exp": 4102444800})
+    setup = """const store={user:JSON.stringify({userID:%s,organizationID:'org-1'}),'CognitoIdentityServiceProvider.pool.LastAuthUser':'opaque','CognitoIdentityServiceProvider.pool.opaque.idToken':%s};globalThis.localStorage=Object.assign({getItem:k=>store[k]||null},store);globalThis.window=globalThis;globalThis.atob=x=>Buffer.from(x,'base64').toString();const replies=[%s,%s],calls=[];globalThis.fetch=(url,options)=>{calls.push(url);if(options.redirect!=='error'||options.cache!=='no-store'||options.credentials!=='same-origin'||options.headers['X-Organization-ID']!=='org-1')throw new Error('bad request');return Promise.resolve({status:200,json:()=>Promise.resolve(replies[calls.length-1])})};""" % (json.dumps(EMAIL), json.dumps(token), json.dumps(user), json.dumps(organization))  # noqa: UP031 -- JS template
+    verdict = _identity_verdict(setup)
+    assert verdict["started"] is True
+    assert verdict["state"] == {"done": True, "ok": expected_ok}
+    assert verdict["calls"] == expected_calls
 
 
 @pytest.mark.parametrize("claims", [
